@@ -40,17 +40,14 @@ jobs:
         run: |
           sed -i '/applicationId "com.immersionkit.immersion_reader"/a\        applicationIdSuffix ".custom"' android/app/build.gradle
           sed -i 's/android:label="immersion_reader"/android:label="Immersion Reader Custom"/' android/app/src/main/AndroidManifest.xml
-      - name: Restore private signing key
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=':all:' cryptography==46.0.7
+      - name: Derive Android signing identity
         env:
-          SIGNING: ${{ secrets.ANDROID_SIGNING }}
-        run: |
-          umask 077
-          : "${SIGNING:?Set the ANDROID_SIGNING repository secret before building}"
-          password="${SIGNING%%:*}"
-          echo "::add-mask::$password"
-          printf '%s' "${SIGNING#*:}" | base64 --decode > "$RUNNER_TEMP/custom.p12"
-          printf 'storeFile=%s\nstorePassword=%s\nkeyPassword=%s\nkeyAlias=custom\n' \
-            "$RUNNER_TEMP/custom.p12" "$password" "$password" > android/key.properties
+          ANDROID_SIGNING_SEED: ${{ secrets.ANDROID_SIGNING_SEED }}
+        run: python .github/android_signing.py
       - name: Build signed APK
         run: flutter build apk --release --build-number="$GITHUB_RUN_NUMBER"
       - name: Remove signing files
