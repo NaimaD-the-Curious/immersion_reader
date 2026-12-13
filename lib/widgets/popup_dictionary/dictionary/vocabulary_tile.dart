@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:immersion_reader/data/reader/popup_dictionary_theme_data.dart';
-import 'package:immersion_reader/extensions/context_extension.dart';
+import 'package:flutter/foundation.dart';
+import 'anki_link.dart';
 import 'package:immersion_reader/widgets/vocabulary/pitch_widget.dart';
 import 'package:ruby_text/ruby_text.dart';
 import 'package:immersion_reader/languages/common/vocabulary.dart';
@@ -55,37 +56,25 @@ class _VocabularyTileState extends State<VocabularyTile> {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 10, 0, 0),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: SizedBox(
-          width:
-              context.screenWidth *
-              0.8, // make space for adding vocabulary and padding
-          child: RichText(
-            maxLines: 2,
-            textHeightBehavior: const TextHeightBehavior(
-              applyHeightToLastDescent: false,
+      child: Wrap(
+        spacing: 12,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          vocabularyExpression(widget.vocabulary),
+          if (defaultTargetPlatform == TargetPlatform.android &&
+              (widget.vocabulary.expression?.trim().isNotEmpty ?? false))
+            AnkiLink(
+              widget.vocabulary,
+              widget.popupDictionaryThemeData.getColor(
+                DictionaryColor.primaryActionColor,
+              ),
             ),
-            text: TextSpan(
-              style: const TextStyle(
-                height: 1.8,
-                fontSize: 20,
-              ), // spacing for second line
-              children: [
-                WidgetSpan(child: vocabularyExpression(widget.vocabulary)),
-                const WidgetSpan(child: SizedBox(width: 20)),
-                WidgetSpan(
-                  child: hasPitch(widget.vocabulary)
-                      ? PitchWidget(
-                          vocabulary: widget.vocabulary,
-                          themeData: widget.popupDictionaryThemeData,
-                        )
-                      : const SizedBox(),
-                ),
-              ],
+          if (hasPitch(widget.vocabulary))
+            PitchWidget(
+              vocabulary: widget.vocabulary,
+              themeData: widget.popupDictionaryThemeData,
             ),
-          ),
-        ),
+        ],
       ),
     );
   }

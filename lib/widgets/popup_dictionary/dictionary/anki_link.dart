@@ -1,0 +1,137 @@
+import 'dart:convert';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:immersion_reader/languages/common/vocabulary.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class AnkiLink extends StatefulWidget {
+  const AnkiLink(this.word, this.color, {super.key});
+  final Vocabulary word;
+  final Color color;
+
+  @override
+  State<AnkiLink> createState() => _AnkiLinkState();
+}
+
+class _AnkiLinkState extends State<AnkiLink> {
+  static const channel = MethodChannel('immersion_reader/anki');
+  static const preference = 'anki.lastDeckId';
+  static const tag = 'anki.deckPicker';
+  static bool active = false;
+
+  Future<void> add() async {
+    if (active) return;
+    active = true;
+    final word = widget.word;
+    try {
+      final decks = await channel.invokeMapMethod<int, String>('decks');
+      if (!mounted) return;
+      if (decks == null || decks.isEmpty) {
+        SmartDialog.showToast('Open AnkiDroid and create a deck first.');
+        return;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      final ids = decks.keys.toList()
+        ..sort((a, b) => decks[a]!.compareTo(decks[b]!));
+      final last = prefs.getInt(preference);
+      if (last != null && ids.remove(last)) ids.insert(0, last);
+      var selected = ids.first;
+      // Use the same overlay as the dictionary so the picker appears above it.
+      final deck = await SmartDialog.show<int>(
+        tag: tag,
+        debounce: false,
+        builder: (_) => StatefulBuilder(
+          builder: (context, update) => CupertinoAlertDialog(
+            title: Text('Add “${word.expression}” to AnkiDroid'),
+            content: Column(
+              children: [
+                const Text('Choose a deck'),
+                for (final id in ids)
+                  CupertinoButton(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    onPressed: () => update(() => selected = id),
+                    child: Semantics(
+                      selected: id == selected,
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 26,
+                            child: id == selected
+                                ? const Icon(
+                                    CupertinoIcons.check_mark,
+                                    size: 20,
+                                  )
+                                : null,
+                          ),
+                          Expanded(
+                            child: Text(decks[id]!, textAlign: TextAlign.start),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            actions: [
+              CupertinoDialogAction(
+                onPressed: () => SmartDialog.dismiss(tag: tag),
+                child: const Text('Cancel'),
+              ),
+              CupertinoDialogAction(
+                isDefaultAction: true,
+                onPressed: () =>
+                    SmartDialog.dismiss(tag: tag, result: selected),
+                child: const Text('Add'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (deck == null) return;
+      final fields =
+          [
+                word.expression!.trim(),
+                word.reading == word.expression ? '' : word.reading ?? '',
+                word.getCompleteGlossary(),
+                word.sentence,
+              ]
+              .map(
+                (s) => const HtmlEscape()
+                    .convert(s.replaceAll('\u001f', ' '))
+                    .replaceAll('\n', '<br>'),
+              )
+              .toList();
+      await channel.invokeMethod<void>('add', {'deck': deck, 'fields': fields});
+      await prefs.setInt(preference, deck);
+      SmartDialog.showToast('Added ${word.expression} to ${decks[deck]}');
+    } on PlatformException catch (e) {
+      SmartDialog.showToast(switch (e.code) {
+        'missing' => 'Install AnkiDroid and open it once before adding words.',
+        'permission' =>
+          'Allow AnkiDroid access in Android Settings for Immersion Reader Custom.',
+        'deck' => 'That deck is no longer available. Choose another deck.',
+        _ =>
+          'Could not confirm the card. Open AnkiDroid and check your collection.',
+      }, displayTime: const Duration(seconds: 5));
+    } finally {
+      active = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => CupertinoButton(
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    onPressed: add,
+    child: Text(
+      'Add to AnkiDroid',
+      style: TextStyle(
+        color: widget.color,
+        fontSize: 15,
+        decoration: TextDecoration.underline,
+      ),
+    ),
+  );
+}

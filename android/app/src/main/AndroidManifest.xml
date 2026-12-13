@@ -4,13 +4,18 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <!-- ALSO ADD THIS PERMISSION IF TARGETING SDK 34 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE"/>
+    <queries>
+        <provider android:authorities="com.ichi2.anki.flashcards"/>
+    </queries>
     <application
+        tools:replace="android:label"
         android:label="immersion_reader"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">
         <activity
-            android:name="com.ryanheise.audioservice.AudioServiceActivity"
+            android:name="com.immersionkit.immersion_reader.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:theme="@style/LaunchTheme"
