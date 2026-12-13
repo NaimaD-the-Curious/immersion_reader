@@ -1,0 +1,74 @@
+name: Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.1.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.15.1
+      - name: Build embedded reader
+        working-directory: resources/ebook-reader
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          cp -R apps/web/build/. ../../assets/ttu-ebook-reader/
+          test -s ../../assets/ttu-ebook-reader/index.html
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.7'
+      - run: flutter pub get
+      - name: Configure personal app identity
+        run: |
+          sed -i '/applicationId "com.immersionkit.immersion_reader"/a\        applicationIdSuffix ".custom"' android/app/build.gradle
+          sed -i 's/android:label="immersion_reader"/android:label="Immersion Reader Custom"/' android/app/src/main/AndroidManifest.xml
+      - name: Restore private signing key
+        env:
+          SIGNING: ${{ secrets.ANDROID_SIGNING }}
+        run: |
+          umask 077
+          : "${SIGNING:?Set the ANDROID_SIGNING repository secret before building}"
+          password="${SIGNING%%:*}"
+          echo "::add-mask::$password"
+          printf '%s' "${SIGNING#*:}" | base64 --decode > "$RUNNER_TEMP/custom.p12"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyPassword=%s\nkeyAlias=custom\n' \
+            "$RUNNER_TEMP/custom.p12" "$password" "$password" > android/key.properties
+      - name: Build signed APK
+        run: flutter build apk --release --build-number="$GITHUB_RUN_NUMBER"
+      - name: Remove signing files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/custom.p12" android/key.properties
+      - name: Verify install identity and signature
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.immersionkit.immersion_reader.custom'" "$RUNNER_TEMP/badging"
+          grep -F "application-label:'Immersion Reader Custom'" "$RUNNER_TEMP/badging"
+          mv "$apk" "Immersion-Reader-Custom-$GITHUB_RUN_NUMBER.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Immersion-Reader-Custom-${{ github.run_number }}
+          path: Immersion-Reader-Custom-*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
