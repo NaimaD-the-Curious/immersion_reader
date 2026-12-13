@@ -103,7 +103,8 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
                         });
                       },
                       value: _showFrequencyTags)),
-              CupertinoListTile(
+              if (!Platform.isAndroid)
+                CupertinoListTile(
                   title: const Text('Allow Lookup while Popup Active'),
                   trailing: CupertinoSwitch(
                       onChanged: (bool? value) {

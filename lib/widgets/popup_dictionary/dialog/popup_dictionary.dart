@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
+import 'package:immersion_reader/widgets/popup_dictionary/dialog/dictionary_dialog.dart';
 import 'package:immersion_reader/data/reader/popup_dictionary_theme_data.dart';
 import 'package:immersion_reader/extensions/context_extension.dart';
 import 'package:immersion_reader/managers/reader/reader_js_manager.dart';
@@ -60,21 +61,14 @@ class PopupDictionary {
     bool enableLookupHighlight = popupDictionarySettings[2];
     bool allowLookupWhilePopupActive = popupDictionarySettings[3];
 
-    // final iconList = [CupertinoIcons.add, CupertinoIcons.alarm];
-    // final _bottomNavIndex = 0;
-
-    SmartDialog.show(
-      alignment: Alignment.bottomCenter,
-      usePenetrate: allowLookupWhilePopupActive,
-      permanent: allowLookupWhilePopupActive,
-      keepSingle: true,
+    showDictionaryDialog(
+      allowLookupWhilePopupActive: allowLookupWhilePopupActive,
+      enableSlideAnimation: enableSlideAnimation,
+      dismiss: dismissPopupDictionary,
       onDismiss: () {
         ReaderJsManager().removeHighlight();
         onDismiss();
       },
-      maskColor: CupertinoColors.transparent, // hide mask
-      animationTime: Duration(milliseconds: enableSlideAnimation ? 200 : 0),
-      nonAnimationTypes: [SmartNonAnimationType.continueKeepSingle],
       builder: (context) {
         return Dismissible(
           direction: DismissDirection.down,
