@@ -3,6 +3,7 @@ package com.immersionkit.immersion_reader
 import android.content.pm.PackageManager
 import android.os.Build
 import com.ichi2.anki.api.AddContentApi
+import com.ichi2.anki.FlashCardsContract.Note
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -63,6 +64,16 @@ class MainActivity : AudioServiceActivity() {
                         val id = requireNotNull(call.argument<Number>("deck")).toLong()
                         if (!decks.containsKey(id)) return@execute result.error("deck", null, null)
                         val fields = requireNotNull(call.argument<List<String>>("fields")).toTypedArray()
+                        if (call.argument<Boolean>("ignoreExisting") != false) {
+                            val exists = try {
+                                japaneseExists(api, fields.first())
+                            } catch (e: SecurityException) {
+                                throw e
+                            } catch (e: Exception) {
+                                return@execute result.error("check", null, null)
+                            }
+                            if (exists) return@execute result.success("duplicate")
+                        }
                         val model = modelId(api, id)
                         checkNotNull(api.addNote(model, id, fields, setOf("ImmersionReader")))
                         result.success(null)
@@ -75,6 +86,30 @@ class MainActivity : AudioServiceActivity() {
                 result.error("unavailable", null, null)
             }
         }
+    }
+
+    // Search all note types, including Takoboto, even if Japanese isn't field 0.
+    // Anki search supports wildcards, so verify the actual stored value too.
+    private fun japaneseExists(api: AddContentApi, japanese: String): Boolean {
+        val escaped = japanese.replace("\\", "\\\\").replace("\"", "\\\"")
+        val cursor = checkNotNull(contentResolver.query(
+            Note.CONTENT_URI, arrayOf(Note.MID, Note.FLDS), "\"Japanese:$escaped\"", null, null
+        ))
+        cursor.use {
+            val mid = it.getColumnIndexOrThrow(Note.MID)
+            val fields = it.getColumnIndexOrThrow(Note.FLDS)
+            val indexes = mutableMapOf<Long, Int>()
+            while (it.moveToNext()) {
+                val model = it.getLong(mid)
+                val index = indexes.getOrPut(model) {
+                    checkNotNull(api.getFieldList(model)).indexOf("Japanese")
+                }
+                if (index >= 0 && it.getString(fields).split('\u001f').getOrNull(index) == japanese) {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     private fun modelId(api: AddContentApi, deck: Long): Long {

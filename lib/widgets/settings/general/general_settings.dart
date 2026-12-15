@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'anki_settings.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:immersion_reader/dictionary/dictionary_options.dart';
 import 'package:immersion_reader/managers/settings/settings_manager.dart';
@@ -22,7 +24,7 @@ class _GeneralSettingsState extends State<GeneralSettings> {
         context,
       ),
       child: SafeArea(
-        child: Column(
+        child: ListView(
           children: [
             CupertinoListSection(
               children: [
@@ -62,6 +64,7 @@ class _GeneralSettingsState extends State<GeneralSettings> {
                 ),
               ],
             ),
+            if (Platform.isAndroid) const AnkiSettings(),
           ],
         ),
       ),

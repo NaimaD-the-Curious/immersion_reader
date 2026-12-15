@@ -5,15 +5,35 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:immersion_reader/languages/common/vocabulary.dart';
 import 'package:immersion_reader/widgets/popup_dictionary/dialog/dictionary_dialog.dart';
 import 'package:immersion_reader/widgets/popup_dictionary/dictionary/anki_link.dart';
+import 'package:immersion_reader/widgets/settings/general/anki_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('Ignore existing entries defaults on and remembers changes', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    const screen = CupertinoApp(
+      home: CupertinoPageScaffold(child: AnkiSettings()),
+    );
+    await tester.pumpWidget(screen);
+    await tester.pumpAndSettle();
+    final toggle = find.byType(CupertinoSwitch);
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isTrue);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(screen);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CupertinoSwitch>(toggle).value, isFalse);
+  });
   testWidgets('Anki picker over dictionary remembers successful adds only', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
     final calls = <MethodCall>[];
     String? error;
+    var duplicate = false;
     final decks = {1: 'Default', 1234567890123: 'Japanese::Reading'};
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('immersion_reader/anki'),
@@ -21,6 +41,7 @@ void main() {
         if (error != null) throw PlatformException(code: error);
         if (call.method == 'decks') return decks;
         calls.add(call);
+        if (duplicate && call.arguments['ignoreExisting']) return 'duplicate';
         return null;
       },
     );
@@ -71,6 +92,7 @@ void main() {
     expect(calls.single.method, 'add');
     expect(calls.single.arguments, {
       'deck': 1234567890123,
+      'ignoreExisting': true,
       'fields': [
         '本',
         '本[ほん]',
@@ -90,6 +112,23 @@ void main() {
     expect(calls.length, 2);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
+    duplicate = true;
+    await tester.tap(icon);
+    await tester.pumpAndSettle();
+    await tap('Default');
+    await tap('Add');
+    expect(find.textContaining('already in AnkiDroid'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('anki.lastDeckId'), 1234567890123);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    await prefs.setBool(ignoreExistingKey, false);
+    await tester.tap(icon);
+    await tester.pumpAndSettle();
+    await tap('Add');
+    expect(calls.last.arguments['ignoreExisting'], false);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
     decks.remove(1234567890123);
     await tester.tap(icon);
     await tester.pumpAndSettle();
@@ -100,7 +139,7 @@ void main() {
     await tester.tap(icon);
     await tester.pumpAndSettle();
     expect(find.textContaining('Install AnkiDroid'), findsOneWidget);
-    expect(calls.length, 2);
+    expect(calls.length, 4);
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
     SmartDialog.dismiss();

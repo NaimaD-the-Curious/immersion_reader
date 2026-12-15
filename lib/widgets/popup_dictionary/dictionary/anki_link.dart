@@ -1,4 +1,5 @@
 import 'anki_fields.dart';
+import 'package:immersion_reader/widgets/settings/general/anki_settings.dart';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
@@ -47,6 +48,7 @@ class _AnkiLinkState extends State<AnkiLink> {
       final deck = await SmartDialog.show<int>(
         tag: tag,
         debounce: false,
+        useAnimation: false,
         builder: (_) => StatefulBuilder(
           builder: (context, update) => CupertinoAlertDialog(
             title: Text('Add “${word.expression}” to AnkiDroid'),
@@ -107,7 +109,15 @@ class _AnkiLinkState extends State<AnkiLink> {
         SmartDialog.showToast('A meaning is required for the reverse card.');
         return;
       }
-      await channel.invokeMethod<void>('add', {'deck': deck, 'fields': fields});
+      final status = await channel.invokeMethod<String>('add', {
+        'deck': deck,
+        'fields': fields,
+        'ignoreExisting': prefs.getBool(ignoreExistingKey) ?? true,
+      });
+      if (status == 'duplicate') {
+        SmartDialog.showToast('${word.expression} is already in AnkiDroid.');
+        return;
+      }
       await prefs.setInt(preference, deck);
       SmartDialog.showToast('Added ${word.expression} to ${decks[deck]}');
     } on PlatformException catch (e) {
@@ -115,6 +125,8 @@ class _AnkiLinkState extends State<AnkiLink> {
         'missing' => 'Install AnkiDroid and open it once before adding words.',
         'permission' =>
           'Allow AnkiDroid access in Android Settings for Immersion Reader Custom.',
+        'check' =>
+          'Could not check existing AnkiDroid entries. Nothing was added.',
         'deck' => 'That deck is no longer available. Choose another deck.',
         _ =>
           'Could not confirm the card. Open AnkiDroid and check your collection.',
