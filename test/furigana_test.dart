@@ -6,7 +6,34 @@ import 'package:immersion_reader/furigana/dictionary_pack.dart';
 import 'package:immersion_reader/furigana/reader_furigana.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+// Use the same platform interface as the installed path_provider plugin.
+// ignore: depend_on_referenced_packages
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+
+class _TestPaths extends PathProviderPlatform {
+  _TestPaths(this.root);
+  final Directory root;
+
+  @override
+  Future<String> getApplicationSupportPath() async => root.path;
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'without Android support the bridge leaves the book unchanged',
+    () async {
+      expect(await ReaderFurigana.handle([]), -1);
+      expect(
+        await ReaderFurigana.handle([
+          ['日本語'],
+        ]),
+        isNull,
+      );
+    },
+    skip: Platform.isAndroid,
+  );
   test('conflicting JLPT badges choose the harder vocabulary level', () {
     expect(
       vocabularyLevels([
@@ -47,8 +74,16 @@ void main() {
     () async {
       final root = Directory.systemTemp.createTempSync();
       addTearDown(() => root.deleteSync(recursive: true));
-      final dir = Directory('${root.path}/pack');
-      expect(await installPack(pack!, dir.path), true);
+      final original = PathProviderPlatform.instance;
+      addTearDown(() => PathProviderPlatform.instance = original);
+      PathProviderPlatform.instance = _TestPaths(root);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final dir = Directory(await ReaderFurigana.path());
+      expect(await ReaderFurigana.installed(), false);
+      expect(await ReaderFurigana.install(pack!), true);
+      expect(await ReaderFurigana.installed(), true);
+      expect(prefs.getInt(knownLevelKey), 3);
       final dbFile = '${root.path}/data.db';
       final input = InputFileStream('assets/settings/data.db.zip');
       final output = OutputFileStream(dbFile);
@@ -105,6 +140,13 @@ void main() {
       expect(analyze(dir, ['東京'], {'東京': 5}, 3).single.first[2], 'とうきょう');
       final batch = analyze(dir, List.filled(512, texts.first), levels, 3);
       expect(batch, everyElement(equals(n3.first)));
+      await prefs.setInt(knownLevelKey, 2);
+      expect(await ReaderFurigana.install(pack), true);
+      expect(prefs.getInt(knownLevelKey), 2);
+      await ReaderFurigana.remove();
+      expect(await ReaderFurigana.installed(), false);
+      expect(prefs.containsKey(knownLevelKey), false);
+      expect(File(dbFile).existsSync(), true);
     },
     skip: pack == null
         ? 'Set UNIDIC_ZIP and build reader_mecab for integration testing'
