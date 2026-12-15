@@ -1,3 +1,4 @@
+import { baseNodes } from './adaptive-furigana';
 // try not to reference internal modules
 
 var lastParagraph;
@@ -19,6 +20,7 @@ export function tapToSelect(e) {
     }
   } else {
     var result = document.caretRangeFromPoint(e.clientX, e.clientY);
+    if (!result) return;
     var selectedElement = result.startContainer;
     var paragraph = result.startContainer;
     var offsetNode = result.startContainer;
@@ -44,81 +46,20 @@ export function tapToSelect(e) {
       paragraph = paragraph.parentNode;
     }
     if (paragraph == null) {
-      paragraph = result.startContainer.parentNode;
+      paragraph = result.startContainer.parentElement.closest('div,li,section,h1,h2,h3,h4,h5,h6') || result.startContainer.parentNode;
     }
     lastParagraph = paragraph;
-    var noFuriganaText = [];
-    // var noFuriganaNodes = [];
-    var selectedFound = false;
-    var index = 0;
-    for (var value of paragraph.childNodes.values()) {
-      if (value.nodeName === '#text') {
-        noFuriganaText.push(value.textContent);
-        // noFuriganaNodes.push(value);
-        if (selectedFound === false) {
-          if (selectedElement !== value) {
-            index = index + value.textContent.length;
-          } else {
-            index = index + result.startOffset;
-            selectedFound = true;
-            subtitleData = findSubtitleData(value);
-          }
-        }
-      } else {
-        for (var node of value.childNodes.values()) {
-          if (node.nodeName === '#text') {
-            noFuriganaText.push(node.textContent);
-            // noFuriganaNodes.push(node);
-            if (selectedFound === false) {
-              if (selectedElement !== node) {
-                index = index + node.textContent.length;
-              } else {
-                index = index + result.startOffset;
-                selectedFound = true;
-                subtitleData = findSubtitleData(node);
-              }
-            }
-          } else if (
-            (node.firstChild?.nodeName === '#text' || node.firstChild?.nodeName === 'SPAN') &&
-            node.nodeName !== 'RT' &&
-            node.nodeName !== 'RP'
-          ) {
-            for (const value of node.childNodes.values()) {
-              if (value.nodeName !== 'RT' && value.nodeName !== 'RP') {
-                noFuriganaText.push(value.textContent);
-
-                if (!selectedFound) {
-                  // for higlighted furigana text
-                  if (value.childNodes.length > 0) {
-                    for (const grandChild of value.childNodes.values()) {
-                      if (selectedElement === grandChild) {
-                        index = index + result.startOffset;
-                        selectedFound = true;
-                        subtitleData = findSubtitleData(grandChild);
-                        break;
-                      } else {
-                        index += _getNodeTextContent(grandChild).length;
-                      }
-                    }
-                  } else {
-                    if (selectedElement === value) {
-                      index += result.startOffset;
-                      selectedFound = true;
-                      subtitleData = findSubtitleData(value);
-                      break;
-                    } else {
-                      index += _getNodeTextContent(value).length;
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
+    const nodes = baseNodes(paragraph);
+    let index = 0;
+    for (const node of nodes) {
+      if (node === selectedElement) {
+        index += result.startOffset;
+        subtitleData = findSubtitleData(node.parentElement.closest('span[class^="ttu-whispersync-line-highlight-"]') || node);
+        break;
       }
+      index += node.length;
     }
-    var rawText = noFuriganaText.join('');
-    var offset = index;
+    const rawText = nodes.map((node) => node.data).join('');
     if (adjustIndex) {
       index = index - 1;
     }
@@ -208,277 +149,34 @@ function _highlightRange(range) {
 }
 
 export function removeHighlight() {
-  for (const highlightedNode of highlightedNodeList) {
-    var parentNode = highlightedNode.parentNode;
+  for (const span of highlightedNodeList) {
+    const parent = span.parentNode;
+    if (!parent) continue;
+    span.replaceWith(...span.childNodes);
+    parent.normalize();
+  }
+  highlightedNodeList = [];
+}
 
-    // Case 1: If the highlighted node is part of a <ruby> structure
-    if (parentNode && parentNode.tagName === 'RUBY') {
-      // If the highlighted node is a <ruby> annotation (like <rt>)
-      if (highlightedNode.nodeName === 'RT') {
-        parentNode.removeChild(highlightedNode); // Simply remove the <rt> tag (annotation)
-      } else if (
-        highlightedNode.nodeType === Node.TEXT_NODE ||
-        highlightedNode.nodeType === Node.ELEMENT_NODE
-      ) {
-        // If it's a text node, combine with adjacent text nodes
-        var combinedText = '';
-        var previousSibling = highlightedNode.previousSibling;
-        if (previousSibling && previousSibling.nodeType === Node.TEXT_NODE) {
-          combinedText += previousSibling.textContent;
-        }
-        combinedText += highlightedNode.textContent;
-
-        var nextSibling = highlightedNode.nextSibling;
-        if (nextSibling && nextSibling.nodeType === Node.TEXT_NODE) {
-          combinedText += nextSibling.textContent;
-        }
-
-        // Create a new text node with the combined content
-        var newTextNode = document.createTextNode(combinedText);
-
-        // Replace the highlighted text node with the combined text
-        parentNode.replaceChild(newTextNode, highlightedNode);
-
-        // Remove the previous and next siblings if they are text nodes
-        if (previousSibling && previousSibling !== highlightedNode) {
-          parentNode.removeChild(previousSibling);
-        }
-        if (nextSibling && nextSibling !== highlightedNode) {
-          parentNode.removeChild(nextSibling);
-        }
-      }
-    } else {
-      // Case 2: Non-<ruby> case (just text node highlight removal)
-      var previousSibling = highlightedNode.previousSibling;
-      var nextSibling = highlightedNode.nextSibling;
-
-      var combinedText = '';
-      if (previousSibling && previousSibling.nodeType === Node.TEXT_NODE) {
-        combinedText += previousSibling.textContent;
-      }
-
-      combinedText += highlightedNode.textContent;
-
-      if (nextSibling && nextSibling.nodeType === Node.TEXT_NODE) {
-        combinedText += nextSibling.textContent;
-      }
-
-      // Create a new text node with the combined text
-      var newTextNode = document.createTextNode(combinedText);
-
-      // Replace the highlighted node with the new combined text node
-      parentNode.replaceChild(newTextNode, highlightedNode);
-
-      // Remove previous and next text nodes if necessary
-      if (previousSibling && previousSibling !== highlightedNode) {
-        parentNode.removeChild(previousSibling);
-      }
-      if (nextSibling && nextSibling !== highlightedNode) {
-        parentNode.removeChild(nextSibling);
-      }
+export function highlightParagraph(paragraph, start, length) {
+  if (!paragraph || start == null || !length) return;
+  let offset = 0;
+  for (const node of baseNodes(paragraph)) {
+    const end = offset + node.length;
+    if (node.length && end > start && offset < start + length) {
+      const range = document.createRange();
+      range.setStart(node, Math.max(0, start - offset));
+      range.setEnd(node, Math.min(node.length, start + length - offset));
+      _highlightRange(range);
     }
-    highlightedNodeList = [];
+    offset = end;
   }
 }
 
-function _getNodeTextContent(node) {
-  if (node.childNodes.length > 0) {
-    return [...node.childNodes]
-      .filter(
-        (innerNode) =>
-          innerNode.parentElement.nodeName !== 'RT' &&
-          innerNode.parentElement.nodeName !== 'RP' &&
-          innerNode.parentElement.parentElement.nodeName !== 'RT' &&
-          innerNode.parentElement.parentElement.nodeName !== 'RP'
-      )
-      .map((innerNode) => _getNodeTextContent(innerNode))
-      .join('');
-  } else {
-    if (node?.nodeName !== 'RT' && node?.nodeName !== 'RP') {
-      return node.textContent;
-    }
-  }
-  return '';
-}
-
-// TODO: to refactor with highlightLast
-// highlight search result
-export function highlightParagraph(paragraph, initialOffset, textLength) {
-  if (initialOffset == null || textLength == null) {
-    return;
-  }
-  const rangesToHighlight = [];
-  if (paragraph) {
-    let textCounter = 0;
-    let remainingOffset = Math.min(textLength, paragraph.textContent.length);
-    for (var value of paragraph.childNodes.values()) {
-      const textContent = _getNodeTextContent(value);
-      if (textContent.length > 0) {
-        let relativeOffset = Math.max(0, initialOffset - textCounter);
-
-        // skip element if offset is longer than element contents
-        if (relativeOffset > textContent.length) {
-          if (textContent.trim().length > 0) {
-            // ignore empty nodes but keep spaces when calculating position
-            textCounter += textContent.length;
-          }
-          continue;
-        }
-
-        const counterSum = textCounter + textContent.length;
-
-        if (counterSum > initialOffset && remainingOffset > 0) {
-          if (value.nodeName === 'RUBY' || value.nodeName === 'SPAN') {
-            const textNodes = [...value.childNodes].filter(
-              (node) => node.nodeName !== 'RT' && node.nodeName !== 'RP'
-            );
-            let childTextCounter = textContent.length;
-
-            for (const node of textNodes) {
-              // skip node
-
-              if (node.textContent.length <= relativeOffset) {
-                relativeOffset -= node.textContent.length;
-                continue;
-              }
-
-              const range = document.createRange();
-              range.selectNodeContents(node);
-
-              const startNode = range.startContainer?.childNodes[0] ?? range.startContainer;
-              const startOffset =
-                startNode.textContent.length >= relativeOffset ? relativeOffset : 0;
-              range.setStart(startNode, startOffset);
-
-              const endNode = range.endContainer?.childNodes[0] ?? range.endContainer;
-              const endOffset = Math.min(
-                relativeOffset + remainingOffset,
-                endNode.textContent.length
-              );
-              range.setEnd(endNode, Math.min(node.textContent.length, endOffset));
-              childTextCounter += node.textContent.length;
-              rangesToHighlight.push(range);
-
-              remainingOffset = Math.max(0, remainingOffset - endOffset + startOffset);
-              if (remainingOffset === 0) {
-                break;
-              }
-            }
-          } else {
-            const range = document.createRange();
-            range.selectNodeContents(value);
-            const endOffset = Math.min(relativeOffset + remainingOffset, textContent.length);
-
-            remainingOffset = Math.max(0, remainingOffset - (endOffset - relativeOffset));
-
-            range.setStart(range.startContainer, relativeOffset);
-            range.setEnd(range.endContainer, endOffset);
-
-            rangesToHighlight.push(range);
-          }
-          if (remainingOffset === 0) {
-            break;
-          }
-        }
-        textCounter = counterSum;
-      }
-    }
-  }
-  for (const range of rangesToHighlight) {
-    _highlightRange(range);
-  }
-}
-
-// highlight last tapped word
 export function highlightLast(initialOffset, textLength) {
-  if (initialOffset == null || textLength == null) {
-    return;
-  }
-  if (highlightedNodeList.length > 0) {
-    removeHighlight();
-  }
-  const rangesToHighlight = [];
-  if (lastParagraph && lastSelectedIndex) {
-    let textCounter = 0;
-    let remainingOffset = Math.min(textLength, lastParagraph.textContent.length);
-    for (var value of lastParagraph.childNodes.values()) {
-      const textContent = _getNodeTextContent(value);
-      if (textContent.length > 0) {
-        let relativeOffset = Math.max(0, lastSelectedIndex + initialOffset - textCounter);
-
-        // skip element if offset is longer than element contents
-        if (relativeOffset > textContent.length) {
-          textCounter += textContent.length;
-          continue;
-        }
-
-        const counterSum = textCounter + textContent.length;
-
-        if (counterSum > lastSelectedIndex + initialOffset && remainingOffset > 0) {
-          if (value.nodeName === 'RUBY' || value.nodeName === 'SPAN') {
-            const textNodes = [...value.childNodes].filter(
-              (node) => node.nodeName !== 'RT' && node.nodeName !== 'RP'
-            );
-            let childTextCounter = textContent.length;
-
-            for (const node of textNodes) {
-              // skip node
-
-              if (node.textContent.length <= relativeOffset) {
-                relativeOffset -= node.textContent.length;
-                continue;
-              }
-
-              const range = document.createRange();
-              range.selectNodeContents(node);
-
-              const startNode = range.startContainer?.childNodes[0] ?? range.startContainer;
-              const startOffset =
-                startNode.textContent.length >= relativeOffset ? relativeOffset : 0;
-              range.setStart(startNode, startOffset);
-
-              const endNode = range.endContainer?.childNodes[0] ?? range.endContainer;
-              const endOffset = Math.min(
-                relativeOffset + remainingOffset,
-                endNode.textContent.length
-              );
-              range.setEnd(endNode, Math.min(node.textContent.length, endOffset));
-
-              // console.log("startNode", startNode);
-              // console.log("endNode", endNode);
-              // console.log("startOffset", startOffset);
-              // console.log("endOffset", endOffset);
-              childTextCounter += node.textContent.length;
-              rangesToHighlight.push(range);
-
-              remainingOffset = Math.max(0, remainingOffset - endOffset + startOffset);
-              if (remainingOffset === 0) {
-                break;
-              }
-            }
-          } else {
-            const range = document.createRange();
-            range.selectNodeContents(value);
-            const endOffset = Math.min(relativeOffset + remainingOffset, textContent.length);
-
-            remainingOffset = Math.max(0, remainingOffset - (endOffset - relativeOffset));
-
-            range.setStart(range.startContainer, relativeOffset);
-            range.setEnd(range.endContainer, endOffset);
-
-            rangesToHighlight.push(range);
-          }
-          if (remainingOffset === 0) {
-            break;
-          }
-        }
-        textCounter = counterSum;
-      }
-    }
-  }
-  for (const range of rangesToHighlight) {
-    _highlightRange(range);
-  }
+  if (lastSelectedIndex == null || initialOffset == null || textLength == null) return;
+  removeHighlight();
+  highlightParagraph(lastParagraph, lastSelectedIndex + initialOffset, textLength);
 }
 
 function getSelectionText() {

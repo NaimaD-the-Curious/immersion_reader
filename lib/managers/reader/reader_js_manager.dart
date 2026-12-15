@@ -1,3 +1,4 @@
+import 'package:immersion_reader/furigana/reader_furigana.dart';
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
@@ -52,6 +53,7 @@ class ReaderJsManager {
   late bool isReaderActive;
 
   void setupController() {
+    webController.addJavaScriptHandler(handlerName: 'readerFurigana', callback: ReaderFurigana.handle);
     webController.addJavaScriptHandler(
         handlerName: 'lookup',
         callback: (args) {

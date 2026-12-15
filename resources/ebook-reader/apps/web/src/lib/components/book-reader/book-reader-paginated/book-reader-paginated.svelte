@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { sectionAnnotator } from '$lib/functions/immersion-reader/adaptive-furigana';
+  const annotate = sectionAnnotator();
+  let renderId = 0;
   import {
     BehaviorSubject,
     combineLatest,
@@ -344,6 +347,7 @@
   }
 
   onDestroy(() => {
+    renderId++;
     document.body.classList.remove(cssClassOverflowHidden);
     destroy$.next();
     destroy$.complete();
@@ -456,8 +460,11 @@
     };
 
     // 2x for loading screen to render
-    nestAnimationFrame(() => {
-      displayedHtml = html;
+    const id = ++renderId;
+    nestAnimationFrame(async () => {
+      if (id !== renderId) return;
+      const section = await annotate(html, window.flutter_inappwebview, () => id === renderId);
+      if (id === renderId) displayedHtml = section;
     }, 2);
   });
 

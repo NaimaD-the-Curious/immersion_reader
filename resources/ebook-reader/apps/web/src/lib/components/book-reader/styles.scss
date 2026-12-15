@@ -140,3 +140,16 @@
     }
   }
 }
+
+.book-content {
+  :global(rt[data-reading]) {
+    pointer-events: none;
+    font-size: 0.5em;
+  }
+  :global(rt[data-reading]::before) {
+    content: attr(data-reading);
+  }
+  :global(ruby[data-known-word] > rt) {
+    visibility: hidden !important;
+  }
+}
