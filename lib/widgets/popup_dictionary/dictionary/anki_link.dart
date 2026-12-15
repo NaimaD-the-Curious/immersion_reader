@@ -40,6 +40,10 @@ class _AnkiLinkState extends State<AnkiLink> {
       if (last != null && ids.remove(last)) ids.insert(0, last);
       var selected = ids.first;
       // Use the same overlay as the dictionary so the picker appears above it.
+      final pickerColor =
+          CupertinoTheme.brightnessOf(context) == Brightness.dark
+          ? CupertinoColors.lightBackgroundGray
+          : null;
       final deck = await SmartDialog.show<int>(
         tag: tag,
         debounce: false,
@@ -60,14 +64,19 @@ class _AnkiLinkState extends State<AnkiLink> {
                           SizedBox(
                             width: 26,
                             child: id == selected
-                                ? const Icon(
+                                ? Icon(
                                     CupertinoIcons.check_mark,
+                                    color: pickerColor,
                                     size: 20,
                                   )
                                 : null,
                           ),
                           Expanded(
-                            child: Text(decks[id]!, textAlign: TextAlign.start),
+                            child: Text(
+                              decks[id]!,
+                              style: TextStyle(color: pickerColor),
+                              textAlign: TextAlign.start,
+                            ),
                           ),
                         ],
                       ),
@@ -77,10 +86,12 @@ class _AnkiLinkState extends State<AnkiLink> {
             ),
             actions: [
               CupertinoDialogAction(
+                textStyle: TextStyle(color: pickerColor),
                 onPressed: () => SmartDialog.dismiss(tag: tag),
                 child: const Text('Cancel'),
               ),
               CupertinoDialogAction(
+                textStyle: TextStyle(color: pickerColor),
                 isDefaultAction: true,
                 onPressed: () =>
                     SmartDialog.dismiss(tag: tag, result: selected),
@@ -122,15 +133,27 @@ class _AnkiLinkState extends State<AnkiLink> {
   }
 
   @override
-  Widget build(BuildContext context) => CupertinoButton(
-    padding: const EdgeInsets.symmetric(horizontal: 4),
-    onPressed: add,
-    child: Text(
-      'Add to AnkiDroid',
-      style: TextStyle(
-        color: widget.color,
-        fontSize: 15,
-        decoration: TextDecoration.underline,
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 56,
+    child: CupertinoButton(
+      padding: EdgeInsets.zero,
+      onPressed: add,
+      child: Semantics(
+        label: 'Add to AnkiDroid',
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Icon(CupertinoIcons.rectangle_stack, size: 29, color: widget.color),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Icon(
+                CupertinoIcons.star_fill,
+                size: 13,
+                color: widget.color,
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );

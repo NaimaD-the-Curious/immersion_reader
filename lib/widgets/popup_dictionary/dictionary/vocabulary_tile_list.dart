@@ -1,4 +1,6 @@
 import 'dart:math';
+import 'package:flutter/foundation.dart';
+import 'anki_link.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:immersion_reader/data/reader/popup_dictionary_theme_data.dart';
 import 'package:immersion_reader/extensions/context_extension.dart';
@@ -258,19 +260,38 @@ class _VocabularyTileListState extends SafeState<VocabularyTileList> {
                                 addOrRemoveVocabulary:
                                     addOrRemoveFromVocabularyList,
                               ),
-                              trailing: CupertinoButton(
-                                onPressed: () =>
-                                    addOrRemoveFromVocabularyList(vocabulary),
-                                child: Icon(
-                                  color: widget.popupDictionaryThemeData
-                                      .getColor(
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (defaultTargetPlatform ==
+                                          TargetPlatform.android &&
+                                      (vocabulary.expression
+                                              ?.trim()
+                                              .isNotEmpty ??
+                                          false))
+                                    AnkiLink(
+                                      vocabulary,
+                                      widget.popupDictionaryThemeData.getColor(
                                         DictionaryColor.primaryActionColor,
                                       ),
-                                  ifVocabularyExists(vocabulary)
-                                      ? CupertinoIcons.star_fill
-                                      : CupertinoIcons.star,
-                                  size: 20,
-                                ),
+                                    ),
+                                  CupertinoButton(
+                                    onPressed: () =>
+                                        addOrRemoveFromVocabularyList(
+                                          vocabulary,
+                                        ),
+                                    child: Icon(
+                                      color: widget.popupDictionaryThemeData
+                                          .getColor(
+                                            DictionaryColor.primaryActionColor,
+                                          ),
+                                      ifVocabularyExists(vocabulary)
+                                          ? CupertinoIcons.star_fill
+                                          : CupertinoIcons.star,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                             if (vocabulary.frequencyTags.isNotEmpty)

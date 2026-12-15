@@ -25,7 +25,11 @@ void main() {
       },
     );
     await tester.pumpWidget(
-      CupertinoApp(builder: FlutterSmartDialog.init(), home: const SizedBox()),
+      CupertinoApp(
+        theme: const CupertinoThemeData(brightness: Brightness.dark),
+        builder: FlutterSmartDialog.init(),
+        home: const SizedBox(),
+      ),
     );
     showDictionaryDialog(
       allowLookupWhilePopupActive: false,
@@ -39,7 +43,7 @@ void main() {
           glossary: 'book & text\nvolume',
           sentence: '本です。',
         ),
-        CupertinoColors.activeBlue,
+        CupertinoColors.lightBackgroundGray,
       ),
     );
     await tester.pumpAndSettle();
@@ -48,12 +52,20 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    const link = 'Add to AnkiDroid';
-    await tap(link);
+    final icon = find.byType(AnkiLink);
+    expect(find.text('Add to AnkiDroid'), findsNothing);
+    expect(tester.getSize(icon), const Size.square(56));
+    await tester.tapAt(tester.getTopLeft(icon) + const Offset(3, 3));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.text('Default')).style?.color,
+      CupertinoColors.lightBackgroundGray,
+    );
     await tap('Japanese::Reading');
     await tap('Cancel');
     expect(calls, isEmpty);
-    await tap(link);
+    await tester.tap(icon);
+    await tester.pumpAndSettle();
     await tap('Japanese::Reading');
     await tap('Add');
     expect(calls.single.method, 'add');
@@ -63,19 +75,22 @@ void main() {
     });
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
-    await tap(link);
+    await tester.tap(icon);
+    await tester.pumpAndSettle();
     await tap('Add');
     expect(calls.last.arguments['deck'], 1234567890123);
     expect(calls.length, 2);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     decks.remove(1234567890123);
-    await tap(link);
+    await tester.tap(icon);
+    await tester.pumpAndSettle();
     expect(find.text('Default'), findsOneWidget);
     expect(find.text('Japanese::Reading'), findsNothing);
     await tap('Cancel');
     error = 'missing';
-    await tap(link);
+    await tester.tap(icon);
+    await tester.pumpAndSettle();
     expect(find.textContaining('Install AnkiDroid'), findsOneWidget);
     expect(calls.length, 2);
     await tester.pump(const Duration(seconds: 6));

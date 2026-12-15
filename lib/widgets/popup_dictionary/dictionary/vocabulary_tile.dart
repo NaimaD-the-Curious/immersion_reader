@@ -1,7 +1,5 @@
 import 'package:flutter/cupertino.dart';
 import 'package:immersion_reader/data/reader/popup_dictionary_theme_data.dart';
-import 'package:flutter/foundation.dart';
-import 'anki_link.dart';
 import 'package:immersion_reader/widgets/vocabulary/pitch_widget.dart';
 import 'package:ruby_text/ruby_text.dart';
 import 'package:immersion_reader/languages/common/vocabulary.dart';
@@ -61,14 +59,6 @@ class _VocabularyTileState extends State<VocabularyTile> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           vocabularyExpression(widget.vocabulary),
-          if (defaultTargetPlatform == TargetPlatform.android &&
-              (widget.vocabulary.expression?.trim().isNotEmpty ?? false))
-            AnkiLink(
-              widget.vocabulary,
-              widget.popupDictionaryThemeData.getColor(
-                DictionaryColor.primaryActionColor,
-              ),
-            ),
           if (hasPitch(widget.vocabulary))
             PitchWidget(
               vocabulary: widget.vocabulary,

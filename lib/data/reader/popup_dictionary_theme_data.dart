@@ -44,7 +44,7 @@ Map<DictionaryColor, Map<PopupDictionaryTheme, Color>> dictionaryColorDataMap =
   },
   DictionaryColor.primaryActionColor: {
     ...{
-      PopupDictionaryTheme.dark: CupertinoColors.activeBlue,
+      PopupDictionaryTheme.dark: CupertinoColors.lightBackgroundGray,
       PopupDictionaryTheme.dracula: const Color(0xFFF8F8F2),
       PopupDictionaryTheme.light: CupertinoColors.activeBlue,
       PopupDictionaryTheme.purple: CupertinoColors.white
