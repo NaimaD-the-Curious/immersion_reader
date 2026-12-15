@@ -1,0 +1,26 @@
+<div class="answer">
+  {{FrontSide}}
+  <hr id="answer">
+  <!-- answer -->
+  <br><br>{{Sentence}}
+  <div class="smallEnglish">
+    {{SentenceMeaning}}
+    <br><br>{{Note}}
+  </div>
+  <div id="tags-wrapper"></div>
+  <div id="hidden-tags" style="display:none">{{Tags}}</div>
+  <script>
+    (function () {
+      var wrapper = document.getElementById('tags-wrapper');
+      var tags = document.getElementById('hidden-tags').textContent;
+      tags.trim().split(/\s+/).forEach(function (tag) {
+        if (!tag) return;
+        var bubble = document.createElement('span');
+        bubble.className = 'tag-bubble';
+        bubble.textContent = tag;
+        wrapper.appendChild(bubble);
+      });
+    })();
+  </script>
+  <br>{{#Link}}<a href="{{Link}}">Open in Takoboto</a>{{/Link}}
+</div>

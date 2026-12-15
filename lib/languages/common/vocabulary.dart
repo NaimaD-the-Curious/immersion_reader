@@ -24,6 +24,7 @@ class Vocabulary {
   List<FrequencyTag> frequencyTags = [];
   // for export
   String sentence = '';
+  int? sentenceOffset; // Live lookup only, relative to the trimmed sentence.
   String glossary = ''; // grouped meanings from all entries
   // dictionaryEntries
   List<DictionaryEntry> entries = [];

@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'anki_fields.dart';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
@@ -102,19 +102,11 @@ class _AnkiLinkState extends State<AnkiLink> {
         ),
       );
       if (deck == null) return;
-      final fields =
-          [
-                word.expression!.trim(),
-                word.reading == word.expression ? '' : word.reading ?? '',
-                word.getCompleteGlossary(),
-                word.sentence,
-              ]
-              .map(
-                (s) => const HtmlEscape()
-                    .convert(s.replaceAll('\u001f', ' '))
-                    .replaceAll('\n', '<br>'),
-              )
-              .toList();
+      final fields = ankiFields(word);
+      if (fields[2].isEmpty) {
+        SmartDialog.showToast('A meaning is required for the reverse card.');
+        return;
+      }
       await channel.invokeMethod<void>('add', {'deck': deck, 'fields': fields});
       await prefs.setInt(preference, deck);
       SmartDialog.showToast('Added ${word.expression} to ${decks[deck]}');

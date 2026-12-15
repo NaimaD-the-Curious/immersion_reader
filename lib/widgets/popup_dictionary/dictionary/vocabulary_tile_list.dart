@@ -144,8 +144,10 @@ class _VocabularyTileListState extends SafeState<VocabularyTileList> {
         vocabs.first.getLongestPreDeinflectedLength(),
       );
     }
+    final contextSentence = LanguageUtils.sentenceAt(widget.text, index);
     for (Vocabulary vocab in vocabs) {
-      vocab.sentence = LanguageUtils.findSentence(widget.text, index);
+      vocab.sentence = contextSentence.text;
+      vocab.sentenceOffset = contextSentence.offset;
     }
     setState(() {
       vocabularyList = vocabs;

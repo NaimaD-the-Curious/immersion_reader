@@ -71,7 +71,15 @@ void main() {
     expect(calls.single.method, 'add');
     expect(calls.single.arguments, {
       'deck': 1234567890123,
-      'fields': ['本', 'ほん', 'book &amp; text<br>volume', '本です。'],
+      'fields': [
+        '本',
+        '本[ほん]',
+        'book &amp; text<br>volume',
+        '<mark>本</mark>です。',
+        '',
+        '',
+        '',
+      ],
     });
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();

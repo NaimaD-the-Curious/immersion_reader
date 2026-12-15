@@ -251,13 +251,13 @@ class LanguageUtils {
   }
 
   // https://github.com/FooSoft/yomichan-anki/blob/b08f8728e83d79034c288e2455eea1693bdb3936/yomi_base/reader_util.py
-  static findSentence(String content, int position) {
+  static ({String text, int offset}) sentenceAt(String content, int position) {
     Map<String, String> quotesFwd = {'「': '」', '『': '』', "'": "'", '"': '"'};
     Map<String, String> quotesBwd = {'」': '「', '』': '『', "'": "'", '"': '"'};
     String terminators = '。．.？?！!';
     List<String> quoteStack = [];
     int start = 0;
-    for (int i = position; i > start; i--) {
+    for (int i = position - 1; i >= 0; i--) {
       String c = content[i];
       if (quoteStack.isEmpty &&
           (terminators.contains(c) || quotesFwd.containsKey(c) || c == '\n')) {
@@ -293,6 +293,8 @@ class LanguageUtils {
         quoteStack.insert(0, quotesFwd[c]!);
       }
     }
-    return content.substring(start, end).trim();
+    final raw = content.substring(start, end);
+    final trimmed = raw.trimLeft();
+    return (text: trimmed.trimRight(), offset: position - start - (raw.length - trimmed.length));
   }
 }

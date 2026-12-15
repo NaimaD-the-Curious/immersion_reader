@@ -78,19 +78,26 @@ class MainActivity : AudioServiceActivity() {
     }
 
     private fun modelId(api: AddContentApi, deck: Long): Long {
-        val name = "Immersion Reader Vocabulary"
-        val fields = arrayOf("Word", "Reading", "Definition", "Sentence")
+        // A separate model keeps existing Takoboto and single-card notes intact.
+        val name = "Immersion Reader – Takoboto (both directions)"
+        val fields = arrayOf("Japanese", "Reading", "Meaning", "Sentence", "SentenceMeaning", "Note", "Link")
         val existing = checkNotNull(api.modelList).entries.firstOrNull { it.value == name }
         if (existing != null) {
             check(fields.contentEquals(api.getFieldList(existing.key)))
             return existing.key
         }
+        fun template(file: String) = assets.open("anki/$file").bufferedReader().use { it.readText() }
+        val answer = template("answer.html")
+        val japanese = """<div class="smallEnglish">{{furigana:Reading}}</div>
+            <div class="japanese">{{Japanese}}</div>"""
         return checkNotNull(api.addNewCustomModel(
-            name, fields, arrayOf("Vocabulary"), arrayOf("{{Word}}"),
-            arrayOf("{{FrontSide}}<hr id=answer>{{#Reading}}{{Reading}}<br>{{/Reading}}" +
-                "{{Definition}}{{#Sentence}}<p>{{Sentence}}</p>{{/Sentence}}"),
-            ".card { font-family: sans-serif; font-size: 24px; text-align: center; }",
-            deck, 0
+            name, fields, arrayOf("Japanese to meaning", "Meaning to Japanese"),
+            arrayOf(template("front.html"), """<div class="english">{{Meaning}}</div>"""),
+            arrayOf(
+                answer.replace("<!-- answer -->", "{{Meaning}}"),
+                answer.replace("<!-- answer -->", japanese)
+            ),
+            template("card.css"), deck, 0
         ))
     }
 }

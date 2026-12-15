@@ -1,0 +1,28 @@
+.card {
+  font-family: 'Klee One', ume-pms3;
+  font-size: 22px;
+  text-align: center;
+  color: black;
+  background-color: white;
+}
+.card1, .card2, .card3 { background-color: #fcf7ef; }
+.japanese { font-size: 2em; }
+.english { font-size: 1.4em; margin: 5% 2%; }
+.smallEnglish { font-size: 0.6em; margin: -2% 0%; }
+#demo { display: none; }
+.furihide { visibility: hidden; }
+#demo:checked + .hiddenText, .answer .hiddenText { visibility: visible; }
+mark { background: #ffe190; color: #221907; border-radius: 3px; }
+#tags-wrapper { text-align: center; margin-top: 20px; }
+.tag-bubble {
+  display: inline-block;
+  background-color: #f0f2f5;
+  color: #4a5568;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  margin: 4px;
+  border-radius: 12px;
+  text-transform: lowercase;
+  border: 1px solid #e2e8f0;
+}
