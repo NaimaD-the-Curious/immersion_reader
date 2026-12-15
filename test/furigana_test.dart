@@ -34,6 +34,23 @@ void main() {
     },
     skip: Platform.isAndroid,
   );
+  test('unfiltered picker rejects unrelated files before extraction', () async {
+    final root = Directory.systemTemp.createTempSync();
+    addTearDown(() => root.deleteSync(recursive: true));
+    final file = File('${root.path}/file.zip')..writeAsStringSync('plain text');
+    final destination = '${root.path}/pack';
+    await expectLater(
+      installPack(file.path, destination),
+      throwsA(isA<Exception>()),
+    );
+    final archive = Archive()..addFile(ArchiveFile.string('other.txt', 'test'));
+    file.writeAsBytesSync(ZipEncoder().encode(archive));
+    await expectLater(
+      installPack(file.path, destination),
+      throwsFormatException,
+    );
+    expect(Directory(destination).existsSync(), false);
+  });
   test('conflicting JLPT badges choose the harder vocabulary level', () {
     expect(
       vocabularyLevels([
@@ -55,7 +72,7 @@ void main() {
         ..writeAsStringSync('old');
       final archive = Archive()
         ..addFile(ArchiveFile.string('index.json', '{"title":"Sample"}'));
-      final zip = File('${root.path}/test.zip')
+      final zip = File('${root.path}/no-extension')
         ..writeAsBytesSync(ZipEncoder().encode(archive));
       expect(await installPack(zip.path, target.path), false);
       archive.addFile(ArchiveFile.string('../sys.dic', 'bad'));

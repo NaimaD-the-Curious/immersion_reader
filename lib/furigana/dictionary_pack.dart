@@ -54,6 +54,10 @@ Future<bool> installPack(String zip, String destination) async {
     if (!archive.any(
       (f) => f.name.endsWith('sys.dic') || f.name.endsWith('matrix.bin'),
     )) {
+      // Only pass lookup dictionaries on to the native ZIP extractor.
+      if (!archive.any((entry) => entry.isFile && entry.name == 'index.json')) {
+        throw const FormatException('Missing dictionary index');
+      }
       return false;
     }
     if (archive.length != _files.length ||

@@ -125,9 +125,11 @@ class _DictionarySettingsState extends State<DictionarySettings> {
       importStatus = 'Opening dictionary…';
     });
     try {
+      // Android providers can label ZIPs as generic binary files. Inspect the
+      // selected archive instead of asking DocumentsUI to filter by MIME type.
       final files = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['zip'],
+        type: Platform.isAndroid ? FileType.any : FileType.custom,
+        allowedExtensions: Platform.isAndroid ? null : ['zip'],
       );
       if (!mounted || files == null || files.paths.isEmpty) return;
       final zipFile = File(files.paths.first!);
