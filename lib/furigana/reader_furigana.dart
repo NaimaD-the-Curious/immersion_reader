@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'analysis.dart';
+import 'word_rules.dart';
 import 'dictionary_pack.dart';
 
 const knownLevelKey = 'furigana.knownLevel';
@@ -77,8 +78,9 @@ class ReaderFurigana {
       final levels = await loadLevels(
         SettingsManager().settingsStorage!.database!,
       );
+      final rules = await WordRules.load();
       return await Isolate.run(
-        () => analyze(Directory(dir), rows, levels, known),
+        () => analyze(Directory(dir), rows, levels, known, rules: rules),
       );
     } catch (_) {
       // Reading the original book must still work if the pack is unavailable.

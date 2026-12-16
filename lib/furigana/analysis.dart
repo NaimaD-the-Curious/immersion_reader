@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:kana_kit/kana_kit.dart';
 import 'package:immersion_reader/utils/language_utils.dart';
 import 'mecab.dart';
+import 'word_rules.dart';
 
 final _kanji = RegExp(r'[\u3400-\u9fff々\u{20000}-\u{2ffff}]', unicode: true);
 final _kana = RegExp(r'^[ァ-ヺーぁ-ゖ]+$');
@@ -61,11 +62,12 @@ List<List<Annotation>> analyze(
   Directory dir,
   List<String> texts,
   Map<String, int> levels,
-  int known,
-) => Mecab.use(
+  int known, {
+  Map<String, ReadingRule> rules = const {},
+}) => Mecab.use(
   dir,
   (engine) => [
-    for (final text in texts) _annotate(text, engine, levels, known),
+    for (final text in texts) _annotate(text, engine, levels, known, rules),
   ],
 );
 
@@ -74,6 +76,7 @@ List<Annotation> _annotate(
   Mecab engine,
   Map<String, int> levels,
   int known,
+  Map<String, ReadingRule> rules,
 ) {
   final result = <Annotation>[];
   final tokens = _tokens(text, engine);
@@ -81,6 +84,7 @@ List<Annotation> _annotate(
     final first = tokens[i];
     int last = i;
     int? level;
+    ReadingRule? rule;
     // UniDic can split a single JLPT compound into several short units.
     for (int j = i; j < tokens.length; j++) {
       final t = tokens[j];
@@ -90,17 +94,24 @@ List<Annotation> _annotate(
       }
       if (t.start - first.start > 32) break;
       final prefix = text.substring(first.start, t.start);
-      final match = levels[prefix + t.surface] ?? levels[prefix + t.lemma];
-      if (match != null) {
+      final surface = prefix + t.surface;
+      final lemma = prefix + t.lemma;
+      final match = levels[surface] ?? levels[lemma];
+      final personal = rules[surface] ?? rules[lemma];
+      // Respect the longest whole word, never a character inside a compound.
+      if (match != null || personal != null) {
+        rule = personal;
         level = match;
         last = j;
       }
     }
     final end = tokens[last].start + tokens[last].surface.length;
-    if (known > 0 &&
+    final hideByLevel =
+        known > 0 &&
         level != null &&
         level >= known &&
-        !tokens.getRange(i, last + 1).any((t) => t.name)) {
+        !tokens.getRange(i, last + 1).any((t) => t.name);
+    if (rule == ReadingRule.known || (rule == null && hideByLevel)) {
       result.add([first.start, end, null]);
     } else {
       for (final t in tokens.getRange(i, last + 1)) {

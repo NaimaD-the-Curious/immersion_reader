@@ -1,3 +1,4 @@
+import 'word_rules_page.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:immersion_reader/furigana/reader_furigana.dart';
@@ -316,6 +317,16 @@ class _DictionarySettingsState extends State<DictionarySettings> {
                                 ? requestDictionaryZipFile
                                 : chooseLevel,
                           ),
+                          if (known != null)
+                            CupertinoListTile(
+                              title: const Text('Word overrides'),
+                              trailing: const CupertinoListTileChevron(),
+                              onTap: () => Navigator.of(context).push(
+                                CupertinoPageRoute<void>(
+                                  builder: (_) => const WordRulesPage(),
+                                ),
+                              ),
+                            ),
                           if (isEditMode && known != null)
                             CupertinoListTile(
                               title: const Text(

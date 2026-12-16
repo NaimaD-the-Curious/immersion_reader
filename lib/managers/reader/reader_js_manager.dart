@@ -50,7 +50,7 @@ class ReaderJsManager {
   int? currentBookId;
   bool hasShownAddedDialog = false;
   late bool isReaderResized;
-  late bool isReaderActive;
+  bool isReaderActive = false;
 
   void setupController() {
     webController.addJavaScriptHandler(handlerName: 'readerFurigana', callback: ReaderFurigana.handle);

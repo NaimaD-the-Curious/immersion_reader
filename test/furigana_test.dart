@@ -1,3 +1,4 @@
+import 'package:immersion_reader/furigana/word_rules.dart';
 import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -155,6 +156,49 @@ void main() {
         [4, 6, 'せいさく'],
       ]);
       expect(analyze(dir, ['東京'], {'東京': 5}, 3).single.first[2], 'とうきょう');
+      final words = [
+        '私',
+        '私は学生です。',
+        '私たち',
+        '私立',
+        '私物',
+        '食べました',
+        '高かった',
+        '経済政策',
+      ];
+      final base = analyze(dir, words, levels, 3);
+      expect(base.first.first[2], 'わたくし');
+      final hidden = analyze(
+        dir,
+        words,
+        levels,
+        3,
+        rules: {
+          '私': ReadingRule.known,
+          '経済政策': ReadingRule.known,
+          '食べる': ReadingRule.learning,
+          '高い': ReadingRule.learning,
+        },
+      );
+      for (final row in hidden.take(3)) {
+        expect(row.first, [0, 1, null]);
+      }
+      expect(hidden[3], base[3]);
+      expect(hidden[4], base[4]);
+      expect(hidden[5].first, [0, 1, 'た']);
+      expect(hidden[6].first, [0, 1, 'たか']);
+      expect(hidden[7], [
+        [0, 4, null],
+      ]);
+      final showAll = analyze(
+        dir,
+        words,
+        levels,
+        0,
+        rules: {'食べる': ReadingRule.known, '高い': ReadingRule.known},
+      );
+      expect(showAll[5].first[2], isNull);
+      expect(showAll[6].first[2], isNull);
       final batch = analyze(dir, List.filled(512, texts.first), levels, 3);
       expect(batch, everyElement(equals(n3.first)));
       await prefs.setInt(knownLevelKey, 2);

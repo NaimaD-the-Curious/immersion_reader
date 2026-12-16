@@ -1,6 +1,7 @@
 <script lang="ts">
   import { sectionAnnotator } from '$lib/functions/immersion-reader/adaptive-furigana';
-  const annotate = sectionAnnotator();
+  let annotate = sectionAnnotator();
+  let restoreAfterFurigana: number | undefined;
   let renderId = 0;
   import {
     BehaviorSubject,
@@ -270,6 +271,19 @@
       return;
     }
 
+    if (detail.type === 'refreshFurigana') {
+      // Drop all cached sections, including those visited earlier in this book.
+      annotate = sectionAnnotator();
+      const id = ++renderId;
+      const html = sections[sectionIndex$.getValue()]?.innerHTML;
+      const section = await annotate(html, window.flutter_inappwebview, () => id === renderId);
+      if (id !== renderId || !section || section === displayedHtml) return;
+      restoreAfterFurigana = exploredCharCount;
+      removeHighlight();
+      displayedHtml = section;
+      return;
+    }
+
     if (detail.type === 'cue') {
       const targetSection = getTargetSection(detail.selector);
 
@@ -348,6 +362,7 @@
 
   onDestroy(() => {
     renderId++;
+    if (browser) document.removeEventListener('ttu-action', handleAction);
     document.body.classList.remove(cssClassOverflowHidden);
     destroy$.next();
     destroy$.complete();
@@ -459,6 +474,7 @@
       requestAnimationFrame(() => nestAnimationFrame(fn, count - 1));
     };
 
+    restoreAfterFurigana = undefined;
     // 2x for loading screen to render
     const id = ++renderId;
     nestAnimationFrame(async () => {
@@ -570,7 +586,14 @@
   }
 
   function onContentDisplayChange(_calculator: SectionCharacterStatsCalculator) {
+    if (_calculator !== calculator) return;
     _calculator.updateParagraphPos();
+    if (restoreAfterFurigana !== undefined) {
+      previousIntendedCount = restoreAfterFurigana;
+      restoreAfterFurigana = undefined;
+      const pos = _calculator.getScrollPosByCharCount(previousIntendedCount);
+      if (pos >= 0) concretePageManager?.scrollTo(pos, false);
+    }
     exploredCharCount = _calculator.calcExploredCharCount(customReadingPointRange);
     sectionReady$.next(_calculator);
 
