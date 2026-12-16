@@ -66,7 +66,7 @@ class MainActivity : AudioServiceActivity() {
                         val fields = requireNotNull(call.argument<List<String>>("fields")).toTypedArray()
                         if (call.argument<Boolean>("ignoreExisting") != false) {
                             val exists = try {
-                                japaneseExists(api, fields.first())
+                                japaneseExists(api, id, fields.first())
                             } catch (e: SecurityException) {
                                 throw e
                             } catch (e: Exception) {
@@ -90,11 +90,14 @@ class MainActivity : AudioServiceActivity() {
 
     // Search all note types, including Takoboto, even if Japanese isn't field 0.
     // Anki search supports wildcards, so verify the actual stored value too.
-    private fun japaneseExists(api: AddContentApi, japanese: String): Boolean {
+    private fun japaneseExists(api: AddContentApi, deck: Long, japanese: String): Boolean {
         val escaped = japanese.replace("\\", "\\\\").replace("\"", "\\\"")
-        val cursor = checkNotNull(contentResolver.query(
-            Note.CONTENT_URI, arrayOf(Note.MID, Note.FLDS), "\"Japanese:$escaped\"", null, null
-        ))
+        // did: matches the exact deck, whereas deck: includes its subdecks.
+        // AnkiDroid's notes endpoint returns null when the search has no hits.
+        val cursor = contentResolver.query(
+            Note.CONTENT_URI, arrayOf(Note.MID, Note.FLDS),
+            "did:$deck \"Japanese:$escaped\"", null, null
+        ) ?: return false
         cursor.use {
             val mid = it.getColumnIndexOrThrow(Note.MID)
             val fields = it.getColumnIndexOrThrow(Note.FLDS)

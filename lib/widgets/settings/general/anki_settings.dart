@@ -21,7 +21,7 @@ class _AnkiSettingsState extends State<AnkiSettings> {
       return CupertinoListSection(
         header: const Text('AnkiDroid'),
         footer: const Text(
-          'Skip both cards if a note in any deck has the same Japanese field.',
+          'Skip both cards if a note in the selected deck has the same Japanese field.',
         ),
         children: [
           CupertinoListTile(
