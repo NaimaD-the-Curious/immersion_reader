@@ -115,7 +115,7 @@ class _AnkiLinkState extends State<AnkiLink> {
         'ignoreExisting': prefs.getBool(ignoreExistingKey) ?? true,
       });
       if (status == 'duplicate') {
-        SmartDialog.showToast('${word.expression} is already in AnkiDroid.');
+        SmartDialog.showToast('${word.expression} is already in ${decks[deck]}.');
         return;
       }
       await prefs.setInt(preference, deck);
