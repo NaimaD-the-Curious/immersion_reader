@@ -17,7 +17,6 @@ export default async function loadEpub(file: File, document: Document): Promise<
 
   const displayData = {
     title: file.name,
-    hasThumb: true,
     styleSheet: generateEpubStyleSheet(data, contents)
   };
 
@@ -43,6 +42,7 @@ export default async function loadEpub(file: File, document: Document): Promise<
     elementHtml: result.element.innerHTML,
     blobs: blobData,
     coverImage,
+    hasThumb: !!coverImage,
     sections: result.sections
   };
 }
