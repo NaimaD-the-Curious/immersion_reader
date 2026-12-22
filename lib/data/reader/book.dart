@@ -198,11 +198,13 @@ class Book {
       return MemoryImage(kTransparentImage);
     }
 
-    UriData data = Uri.parse(coverImage!).data!;
-
-    /// A cached version of [MemoryImage] so that the image does not reload
-    /// on every revisit
-    return CacheImageProvider(uniqueKey, data.contentAsBytes());
+    try {
+      final data = Uri.tryParse(coverImage!)?.data;
+      if (data != null) return CacheImageProvider(uniqueKey, data.contentAsBytes());
+    } on FormatException {
+      // Keep the title and long-press action available for damaged covers.
+    }
+    return MemoryImage(kTransparentImage);
   }
 
   void clearMatchesData() {

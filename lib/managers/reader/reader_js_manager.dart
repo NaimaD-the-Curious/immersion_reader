@@ -1,3 +1,4 @@
+import 'package:immersion_reader/furigana/reader_furigana.dart';
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
@@ -49,9 +50,10 @@ class ReaderJsManager {
   int? currentBookId;
   bool hasShownAddedDialog = false;
   late bool isReaderResized;
-  late bool isReaderActive;
+  bool isReaderActive = false;
 
   void setupController() {
+    webController.addJavaScriptHandler(handlerName: 'readerFurigana', callback: ReaderFurigana.handle);
     webController.addJavaScriptHandler(
         handlerName: 'lookup',
         callback: (args) {

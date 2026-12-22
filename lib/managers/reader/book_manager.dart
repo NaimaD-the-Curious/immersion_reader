@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_media_metadata/flutter_media_metadata.dart';
 import 'package:immersion_reader/data/reader/audio_book/audio_book_files.dart';
 import 'package:immersion_reader/data/reader/audio_book/audio_book_match_result.dart';
@@ -85,16 +86,20 @@ class BookManager {
       final rows = await database!
           .query('Books', columns: bookColumnsToQuery, orderBy: sortValue);
       if (rows.isNotEmpty) {
-        List<Book> books = rows.map((row) => Book.fromMap(row)).toList();
-        List<Future> futures = [];
-        for (final book in books) {
-          futures.add(BookMigrations.migrate(book).then((result) async {
-            _cachedBooksBasicInfo[book.id!] = await BookFiles.getBookContent(
-                book,
+        final books = await Future.wait(rows.map((row) async {
+          final id = row['id'] as int;
+          try {
+            final Book book = await BookMigrations.migrate(Book.fromMap(row));
+            return await BookFiles.getBookContent(book,
                 requiredFileNames: {BookFiles.coverImageFileName});
-          }));
+          } catch (error) {
+            debugPrint('Failed to load library entry $id: $error');
+            return Book(id: id, title: row['title']?.toString() ?? 'Book $id');
+          }
+        }));
+        for (final book in books) {
+          _cachedBooksBasicInfo[book.id!] = book;
         }
-        await Future.wait(futures);
         return _cachedBooksBasicInfo.values.toList();
       }
     }
@@ -231,30 +236,41 @@ class BookManager {
     return false;
   }
 
-  Future<void> deleteBooksByIds(List<int> bookIds) async {
-    if (database != null) {
-      Batch batch = database!.batch();
+  // False means the database deletion succeeded but some media remains.
+  Future<bool> deleteBooksByIds(List<int> bookIds) async {
+    final db = database;
+    if (db == null) throw StateError('Book database unavailable');
+    bool mediaRemoved = true;
+    Batch batch = db.batch();
 
-      // Convert the list of bookIds to a string for the IN clause
-      String placeholders = List.filled(bookIds.length, '?').join(',');
+    // Convert the list of bookIds to a string for the IN clause
+    String placeholders = List.filled(bookIds.length, '?').join(',');
 
-      // Use placeholders for the batch queries
-      batch.rawDelete(
-          'DELETE FROM BookBookmarks WHERE bookId IN ($placeholders)', bookIds);
-      batch.rawDelete(
-          'DELETE FROM BookSections WHERE bookId IN ($placeholders)', bookIds);
-      batch.rawDelete(
-          'DELETE FROM BookBlobs WHERE bookId IN ($placeholders)', bookIds);
-      batch.rawDelete('DELETE FROM Books WHERE id IN ($placeholders)', bookIds);
+    // Use placeholders for the batch queries
+    batch.rawDelete(
+        'DELETE FROM BookBookmarks WHERE bookId IN ($placeholders)', bookIds);
+    batch.rawDelete(
+        'DELETE FROM BookSections WHERE bookId IN ($placeholders)', bookIds);
+    batch.rawDelete(
+        'DELETE FROM BookBlobs WHERE bookId IN ($placeholders)', bookIds);
+    batch.rawDelete('DELETE FROM Books WHERE id IN ($placeholders)', bookIds);
 
-      await batch.commit();
-      for (final bookId in bookIds) {
-        _cachedBooks.remove(bookId);
-        _cachedBooksBasicInfo.remove(bookId);
-        FolderUtils.cleanUpBookFolder(
-            bookId); // delete book-related media (srt, audio files)
+    await batch.commit();
+    for (final bookId in bookIds) {
+      _cachedBookmarks.remove(bookId);
+      if (currentBookId == bookId) currentBookId = null;
+      _cachedBooks.remove(bookId);
+      _cachedBooksBasicInfo.remove(bookId);
+    }
+    for (final bookId in bookIds) {
+      try {
+        await FolderUtils.cleanUpBookFolder(bookId);
+      } catch (error) {
+        debugPrint('Failed to remove media for book $bookId: $error');
+        mediaRemoved = false;
       }
     }
+    return mediaRemoved;
   }
 
   Future<Book?> getCurrentBook() async {

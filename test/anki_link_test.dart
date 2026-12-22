@@ -33,7 +33,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final calls = <MethodCall>[];
     String? error;
-    var duplicate = false;
+    final entries = <(int, String)>{};
     final decks = {1: 'Default', 1234567890123: 'Japanese::Reading'};
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('immersion_reader/anki'),
@@ -41,7 +41,14 @@ void main() {
         if (error != null) throw PlatformException(code: error);
         if (call.method == 'decks') return decks;
         calls.add(call);
-        if (duplicate && call.arguments['ignoreExisting']) return 'duplicate';
+        final key = (
+          call.arguments['deck'] as int,
+          call.arguments['fields'][0] as String,
+        );
+        if (call.arguments['ignoreExisting'] && entries.contains(key)) {
+          return 'duplicate';
+        }
+        entries.add(key);
         return null;
       },
     );
@@ -95,7 +102,7 @@ void main() {
       'ignoreExisting': true,
       'fields': [
         '本',
-        '本[ほん]',
+        'ほん',
         'book &amp; text<br>volume',
         '<mark>本</mark>です。',
         '',
@@ -110,16 +117,26 @@ void main() {
     await tap('Add');
     expect(calls.last.arguments['deck'], 1234567890123);
     expect(calls.length, 2);
+    expect(find.textContaining('already in Japanese::Reading'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
-    duplicate = true;
+
     await tester.tap(icon);
     await tester.pumpAndSettle();
     await tap('Default');
     await tap('Add');
-    expect(find.textContaining('already in AnkiDroid'), findsOneWidget);
+    expect(find.textContaining('Added 本 to Default'), findsOneWidget);
+    expect(entries, {(1234567890123, '本'), (1, '本')});
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getInt('anki.lastDeckId'), 1234567890123);
+    expect(prefs.getInt('anki.lastDeckId'), 1);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    await tester.tap(icon);
+    await tester.pumpAndSettle();
+    await tap('Japanese::Reading');
+    await tap('Add');
+    expect(find.textContaining('already in Japanese::Reading'), findsOneWidget);
+    expect(prefs.getInt('anki.lastDeckId'), 1);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     await prefs.setBool(ignoreExistingKey, false);
@@ -139,7 +156,7 @@ void main() {
     await tester.tap(icon);
     await tester.pumpAndSettle();
     expect(find.textContaining('Install AnkiDroid'), findsOneWidget);
-    expect(calls.length, 4);
+    expect(calls.length, 5);
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
     SmartDialog.dismiss();

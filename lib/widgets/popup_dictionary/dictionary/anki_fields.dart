@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:immersion_reader/languages/common/vocabulary.dart';
-import 'package:immersion_reader/utils/language_utils.dart';
+import 'package:kana_kit/kana_kit.dart';
 
 String _html(String text) => const HtmlEscape()
     .convert(text.replaceAll('\u001f', ' '))
@@ -20,27 +20,34 @@ String _sentence(Vocabulary word, String term) {
       '${_html(text.substring(end))}';
 }
 
+String _hiragana(String pronunciation) {
+  const kana = KanaKit();
+  if (!kana.isKana(pronunciation)) return '';
+  return kana
+      .toHiragana(pronunciation)
+      .replaceAll('ヵ', 'ゕ')
+      .replaceAll('ヶ', 'ゖ')
+      .replaceAll(RegExp(r'[^ぁ-ゖゝゞ]'), '');
+}
+
 // Field order matches the two-template model registered in MainActivity.
 List<String> ankiFields(Vocabulary word) {
   final term = word.expression!.trim();
   final reading = word.reading?.trim() ?? '';
-  final furigana = reading.isEmpty || reading == term
-      ? ''
-      : LanguageUtils.distributeFurigana(term: term, reading: reading)
-            .map(
-              (part) => part.ruby == null || part.ruby!.isEmpty
-                  ? part.text
-                  : ' ${part.text}[${part.ruby}]',
-            )
-            .join()
-            .trim();
+  // Only saved glossaries lack structured entry boundaries.
+  final entries = word.entries.isEmpty
+      ? const LineSplitter().convert(word.glossary)
+      : word.glossaryEntries;
+  final senses = entries
+      .map((line) => line.trim())
+      .where((line) => line.isNotEmpty);
   return [
     _html(term),
-    _html(furigana),
-    _html(word.getCompleteGlossary().trim()),
+    _hiragana(reading.isEmpty ? term : reading),
+    _html(senses.take(2).join('\n')),
     _sentence(word, term),
     '', // SentenceMeaning
-    '', // Note
+    _html(senses.skip(2).join('\n')), // Note
     '', // Link (no Takoboto entry ID)
   ];
 }

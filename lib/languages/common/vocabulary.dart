@@ -65,15 +65,12 @@ class Vocabulary {
     return _removeDuplicates(meanings);
   }
 
-  String getCompleteGlossary() {
-    if (entries.isNotEmpty) {
-      return _removeDuplicates([
-        for (DictionaryEntry entry in entries) entry.meanings.join('; '),
-      ]).join('\n');
-    } else {
-      return glossary;
-    }
-  }
+  List<String> get glossaryEntries => _removeDuplicates([
+    for (final entry in entries) entry.meanings.join('; '),
+  ]);
+
+  String getCompleteGlossary() =>
+      entries.isEmpty ? glossary : glossaryEntries.join('\n');
 
   // for determining highlight length
   int getLongestPreDeinflectedLength() {

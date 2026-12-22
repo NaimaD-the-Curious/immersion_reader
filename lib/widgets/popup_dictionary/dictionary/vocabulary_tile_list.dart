@@ -1,3 +1,6 @@
+import 'package:immersion_reader/furigana/reader_furigana.dart';
+import 'package:immersion_reader/furigana/word_rules.dart';
+import 'package:immersion_reader/widgets/settings/word_rules_page.dart';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'anki_link.dart';
@@ -42,12 +45,21 @@ class _VocabularyTileListState extends SafeState<VocabularyTileList> {
   List<String> existingVocabularyIds = [];
   int _selectedSegmentIndex = selectableCharacters ~/ 2;
   List<Vocabulary> vocabularyList = [];
+  bool showReadingRules = false;
+
+  Future<void> prepareReadingRules() async {
+    if (await ReaderFurigana.level() < 0) return;
+    await WordRules.load();
+    if (mounted) setState(() => showReadingRules = true);
+  }
+
   double initial = 0;
   double distance = 0;
 
   @override
   void initState() {
     super.initState();
+    prepareReadingRules();
     updateVocabulary(_selectedSegmentIndex);
   }
 
@@ -265,6 +277,17 @@ class _VocabularyTileListState extends SafeState<VocabularyTileList> {
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
+                                  if (showReadingRules &&
+                                      (vocabulary.expression
+                                              ?.trim()
+                                              .isNotEmpty ??
+                                          false))
+                                    WordRuleButton(
+                                      vocabulary.expression!.trim(),
+                                      widget.popupDictionaryThemeData.getColor(
+                                        DictionaryColor.primaryActionColor,
+                                      ),
+                                    ),
                                   if (defaultTargetPlatform ==
                                           TargetPlatform.android &&
                                       (vocabulary.expression

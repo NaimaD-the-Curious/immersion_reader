@@ -8,7 +8,7 @@ import type { EpubContent, EpubMetadataMeta } from './types';
 
 export default function getEpubCoverImageFilename(contents: EpubContent) {
   const itemByProperty = contents.package.manifest.item.find(
-    (item) => item['@_properties'] === 'cover-image'
+    (item) => item['@_properties']?.split(/\s+/).includes('cover-image')
   );
   if (itemByProperty) {
     return itemByProperty['@_href'];
