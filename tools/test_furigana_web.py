@@ -75,6 +75,14 @@ with sync_playwright() as pw:
       const author = '<p><ruby>政策<rt>特別</rt></ruby></p>';
       const other = {callHandler: (_, rows) => rows ? [[[0,2,'せいさく']]] : 0};
       check(await annotate(author, other, current) === author, 'author priority');
+      const separated = '<p>日<br>本<code>除外</code>語<span hidden>隠</span>文</p>';
+      const batches = [];
+      await annotate(separated, {callHandler(_, rows) {
+        if (!rows) return 0;
+        batches.push(...rows);
+        return rows.map(() => []);
+      }}, current);
+      check(batches.join('|') === '日|本|語|文', 'line breaks and excluded content');
       const huge = '<p>' + '政策。'.repeat(24000) + '</p>';
       const sizes = [];
       await annotate(huge, {callHandler(_, rows) {

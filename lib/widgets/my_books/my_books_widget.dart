@@ -48,25 +48,30 @@ class _MyBooksWidgetState extends State<MyBooksWidget> {
       ),
     );
     if (confirmed != true) return;
+    String message;
     try {
-      await BookManager().deleteBooksByIds([id]);
-      if (mounted) setState(() {});
+      final mediaRemoved = await BookManager().deleteBooksByIds([id]);
+      if (!mounted) return;
+      setState(() {});
+      if (mediaRemoved) return;
+      message = 'Book deleted, but some media could not be removed';
     } catch (error) {
       debugPrint('Failed to delete book $id: $error');
       if (!mounted) return;
-      await showCupertinoDialog<void>(
-        context: context,
-        builder: (dialog) => CupertinoAlertDialog(
-          title: const Text('Could not delete book'),
-          actions: [
-            CupertinoDialogAction(
-              onPressed: () => Navigator.pop(dialog),
-              child: const Text('OK'),
-            ),
-          ],
-        ),
-      );
+      message = 'Could not delete book';
     }
+    await showCupertinoDialog<void>(
+      context: context,
+      builder: (dialog) => CupertinoAlertDialog(
+        title: Text(message),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(dialog),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget headlineWidget(

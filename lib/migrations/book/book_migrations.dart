@@ -10,7 +10,7 @@ class BookMigrations {
 
   // migration operation for each version
   // version 1->2 will run first item in migrations
-  static migrate(Book book) async {
+  static Future<Book> migrate(Book book) async {
     if (book.version == null || book.version == latestVersion) {
       return book;
     } else {
@@ -26,6 +26,7 @@ class BookMigrations {
             where: "id = ?", whereArgs: [book.id]);
       }
     }
+    return book;
   }
 
   static Future<Book> migrateContentHtmlFromDatabase(Book book) async {

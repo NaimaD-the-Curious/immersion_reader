@@ -236,32 +236,41 @@ class BookManager {
     return false;
   }
 
-  Future<void> deleteBooksByIds(List<int> bookIds) async {
-    if (database != null) {
-      Batch batch = database!.batch();
+  // False means the database deletion succeeded but some media remains.
+  Future<bool> deleteBooksByIds(List<int> bookIds) async {
+    final db = database;
+    if (db == null) throw StateError('Book database unavailable');
+    bool mediaRemoved = true;
+    Batch batch = db.batch();
 
-      // Convert the list of bookIds to a string for the IN clause
-      String placeholders = List.filled(bookIds.length, '?').join(',');
+    // Convert the list of bookIds to a string for the IN clause
+    String placeholders = List.filled(bookIds.length, '?').join(',');
 
-      // Use placeholders for the batch queries
-      batch.rawDelete(
-          'DELETE FROM BookBookmarks WHERE bookId IN ($placeholders)', bookIds);
-      batch.rawDelete(
-          'DELETE FROM BookSections WHERE bookId IN ($placeholders)', bookIds);
-      batch.rawDelete(
-          'DELETE FROM BookBlobs WHERE bookId IN ($placeholders)', bookIds);
-      batch.rawDelete('DELETE FROM Books WHERE id IN ($placeholders)', bookIds);
+    // Use placeholders for the batch queries
+    batch.rawDelete(
+        'DELETE FROM BookBookmarks WHERE bookId IN ($placeholders)', bookIds);
+    batch.rawDelete(
+        'DELETE FROM BookSections WHERE bookId IN ($placeholders)', bookIds);
+    batch.rawDelete(
+        'DELETE FROM BookBlobs WHERE bookId IN ($placeholders)', bookIds);
+    batch.rawDelete('DELETE FROM Books WHERE id IN ($placeholders)', bookIds);
 
-      await batch.commit();
-      for (final bookId in bookIds) {
-        _cachedBookmarks.remove(bookId);
-        if (currentBookId == bookId) currentBookId = null;
-        _cachedBooks.remove(bookId);
-        _cachedBooksBasicInfo.remove(bookId);
-        FolderUtils.cleanUpBookFolder(
-            bookId); // delete book-related media (srt, audio files)
+    await batch.commit();
+    for (final bookId in bookIds) {
+      _cachedBookmarks.remove(bookId);
+      if (currentBookId == bookId) currentBookId = null;
+      _cachedBooks.remove(bookId);
+      _cachedBooksBasicInfo.remove(bookId);
+    }
+    for (final bookId in bookIds) {
+      try {
+        await FolderUtils.cleanUpBookFolder(bookId);
+      } catch (error) {
+        debugPrint('Failed to remove media for book $bookId: $error');
+        mediaRemoved = false;
       }
     }
+    return mediaRemoved;
   }
 
   Future<Book?> getCurrentBook() async {

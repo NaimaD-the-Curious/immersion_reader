@@ -1,19 +1,28 @@
 // Work only on detached, disposable section HTML. Positions in the bridge
 // protocol are UTF-16 offsets in the base text (excluding ruby annotations).
-export function baseNodes(root) {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+export function baseNodes(root, includeBreaks = false) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
+      if (node.matches('rt,rp,script,style,textarea,noscript,svg')) return NodeFilter.FILTER_REJECT;
+      if (includeBreaks && node.matches('br,pre,code,[hidden]')) return NodeFilter.FILTER_ACCEPT;
+      return NodeFilter.FILTER_SKIP;
+    }
+  });
   const nodes = [];
-  while (walker.nextNode()) {
-    const node = walker.currentNode;
-    if (!node.parentElement?.closest('rt,rp,script,style,textarea,noscript,svg')) nodes.push(node);
-  }
+  while (walker.nextNode()) nodes.push(walker.currentNode);
   return nodes;
 }
 
 function paragraphs(root) {
   const groups = [];
   let group;
-  for (let node of baseNodes(root)) {
+  // Preserve inline spans and ruby, but split at line breaks and skipped content.
+  for (let node of baseNodes(root, true)) {
+    if (node.nodeType !== Node.TEXT_NODE) {
+      group = null;
+      continue;
+    }
     const parent = node.parentElement;
     if (parent?.closest('pre,code,[hidden]')) continue;
     const block = parent?.closest('p,div,li,h1,h2,h3,h4,h5,h6,td,blockquote,section');
