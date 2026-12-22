@@ -6,6 +6,30 @@ import 'package:immersion_reader/utils/language_utils.dart';
 import 'package:immersion_reader/widgets/popup_dictionary/dictionary/anki_fields.dart';
 
 void main() {
+  test('keeps embedded line breaks within a single dictionary sense', () {
+    final fields = ankiFields(
+      Vocabulary(
+        expression: '誤魔化す',
+        entries: [
+          for (final sense in ['deceive\n(example)', 'falsify', 'evade'])
+            DictionaryEntry(
+              term: '誤魔化す',
+              meaning: DictionaryEntryMeaning(meanings: [sense]),
+            ),
+        ],
+      ),
+    );
+    expect(fields[2], 'deceive<br>(example)<br>falsify');
+    expect(fields[5], 'evade');
+  });
+
+  test('removes separators and converts small katakana in readings', () {
+    String reading(String text) =>
+        ankiFields(Vocabulary(expression: text, reading: text))[1];
+    expect(reading('コンビニ・ストア'), 'こんびにすとあ');
+    expect(reading('ヵヶ'), 'ゕゖ');
+  });
+
   test('keeps two whole senses and moves the remaining senses to Note', () {
     final fields = ankiFields(
       Vocabulary(

@@ -20,19 +20,30 @@ String _sentence(Vocabulary word, String term) {
       '${_html(text.substring(end))}';
 }
 
+String _hiragana(String pronunciation) {
+  const kana = KanaKit();
+  if (!kana.isKana(pronunciation)) return '';
+  return kana
+      .toHiragana(pronunciation)
+      .replaceAll('ヵ', 'ゕ')
+      .replaceAll('ヶ', 'ゖ')
+      .replaceAll(RegExp(r'[^ぁ-ゖゝゞ]'), '');
+}
+
 // Field order matches the two-template model registered in MainActivity.
 List<String> ankiFields(Vocabulary word) {
   final term = word.expression!.trim();
   final reading = word.reading?.trim() ?? '';
-  const kana = KanaKit();
-  final pronunciation = reading.isEmpty ? term : reading;
-  final senses = const LineSplitter()
-      .convert(word.getCompleteGlossary())
+  // Only saved glossaries lack structured entry boundaries.
+  final entries = word.entries.isEmpty
+      ? const LineSplitter().convert(word.glossary)
+      : word.glossaryEntries;
+  final senses = entries
       .map((line) => line.trim())
       .where((line) => line.isNotEmpty);
   return [
     _html(term),
-    kana.isKana(pronunciation) ? kana.toHiragana(pronunciation) : '',
+    _hiragana(reading.isEmpty ? term : reading),
     _html(senses.take(2).join('\n')),
     _sentence(word, term),
     '', // SentenceMeaning
