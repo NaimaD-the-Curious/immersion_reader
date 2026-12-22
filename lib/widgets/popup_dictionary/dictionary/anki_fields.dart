@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:immersion_reader/languages/common/vocabulary.dart';
-import 'package:immersion_reader/utils/language_utils.dart';
+import 'package:kana_kit/kana_kit.dart';
 
 String _html(String text) => const HtmlEscape()
     .convert(text.replaceAll('\u001f', ' '))
@@ -24,23 +24,19 @@ String _sentence(Vocabulary word, String term) {
 List<String> ankiFields(Vocabulary word) {
   final term = word.expression!.trim();
   final reading = word.reading?.trim() ?? '';
-  final furigana = reading.isEmpty || reading == term
-      ? ''
-      : LanguageUtils.distributeFurigana(term: term, reading: reading)
-            .map(
-              (part) => part.ruby == null || part.ruby!.isEmpty
-                  ? part.text
-                  : ' ${part.text}[${part.ruby}]',
-            )
-            .join()
-            .trim();
+  const kana = KanaKit();
+  final pronunciation = reading.isEmpty ? term : reading;
+  final senses = const LineSplitter()
+      .convert(word.getCompleteGlossary())
+      .map((line) => line.trim())
+      .where((line) => line.isNotEmpty);
   return [
     _html(term),
-    _html(furigana),
-    _html(word.getCompleteGlossary().trim()),
+    kana.isKana(pronunciation) ? kana.toHiragana(pronunciation) : '',
+    _html(senses.take(2).join('\n')),
     _sentence(word, term),
     '', // SentenceMeaning
-    '', // Note
+    _html(senses.skip(2).join('\n')), // Note
     '', // Link (no Takoboto entry ID)
   ];
 }
