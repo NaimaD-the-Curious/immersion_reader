@@ -39,7 +39,7 @@ jobs:
 
       - name: Test
         run: |
-          flutter test --machine > test_report.log
+          flutter test --no-pub --machine > test_report.log
 
       - name: Test Report
         uses: dorny/test-reporter@v1
