@@ -102,7 +102,7 @@ void main() {
       'ignoreExisting': true,
       'fields': [
         '本',
-        '本[ほん]',
+        'ほん',
         'book &amp; text<br>volume',
         '<mark>本</mark>です。',
         '',
