@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_media_metadata/flutter_media_metadata.dart';
 import 'package:immersion_reader/data/reader/audio_book/audio_book_files.dart';
 import 'package:immersion_reader/data/reader/audio_book/audio_book_match_result.dart';
@@ -85,16 +86,20 @@ class BookManager {
       final rows = await database!
           .query('Books', columns: bookColumnsToQuery, orderBy: sortValue);
       if (rows.isNotEmpty) {
-        List<Book> books = rows.map((row) => Book.fromMap(row)).toList();
-        List<Future> futures = [];
-        for (final book in books) {
-          futures.add(BookMigrations.migrate(book).then((result) async {
-            _cachedBooksBasicInfo[book.id!] = await BookFiles.getBookContent(
-                book,
+        final books = await Future.wait(rows.map((row) async {
+          final id = row['id'] as int;
+          try {
+            final Book book = await BookMigrations.migrate(Book.fromMap(row));
+            return await BookFiles.getBookContent(book,
                 requiredFileNames: {BookFiles.coverImageFileName});
-          }));
+          } catch (error) {
+            debugPrint('Failed to load library entry $id: $error');
+            return Book(id: id, title: row['title']?.toString() ?? 'Book $id');
+          }
+        }));
+        for (final book in books) {
+          _cachedBooksBasicInfo[book.id!] = book;
         }
-        await Future.wait(futures);
         return _cachedBooksBasicInfo.values.toList();
       }
     }
@@ -249,6 +254,8 @@ class BookManager {
 
       await batch.commit();
       for (final bookId in bookIds) {
+        _cachedBookmarks.remove(bookId);
+        if (currentBookId == bookId) currentBookId = null;
         _cachedBooks.remove(bookId);
         _cachedBooksBasicInfo.remove(bookId);
         FolderUtils.cleanUpBookFolder(

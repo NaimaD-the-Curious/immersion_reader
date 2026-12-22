@@ -14,6 +14,17 @@ import { blobToBase64, convertBase64ToBlob, convertBase64ToBlobMap } from '$lib/
 
 const LAST_ITEM_KEY = 0;
 
+// Flutter returns an empty string for books without a cover.
+function decodeCover(cover?: string | null) {
+  if (!cover) return undefined;
+  try {
+    return convertBase64ToBlob(cover);
+  } catch {
+    // A broken thumbnail must not prevent listing or opening the book.
+    return undefined;
+  }
+}
+
 // Fetches data from flutter app when in app
 // Fetches data from indexed db when isolated (for testing on Chrome)
 export class DatabaseService {
@@ -30,7 +41,7 @@ export class DatabaseService {
     async () => {
       const data = await window.flutter_inappwebview?.callHandler('getBookById', bookId);
       // convert cover image and blobs (illustrations) for book
-      data['coverImage'] = convertBase64ToBlob(data['coverImage']);
+      data['coverImage'] = decodeCover(data.coverImage);
       data['blobs'] = convertBase64ToBlobMap(data['blobMap']);
       return data;
     });
@@ -42,7 +53,7 @@ export class DatabaseService {
       if (data != null) {
         data = data.map((book: any) => {
           // we only convert cover image and not blobs as we do not need images in books
-          book['coverImage'] = convertBase64ToBlob(book['coverImage']);
+          book['coverImage'] = decodeCover(book.coverImage);
           return book;
         })
       }

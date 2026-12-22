@@ -7,13 +7,15 @@ import 'package:transparent_image/transparent_image.dart';
 class BookWidget extends StatelessWidget {
   final Book book;
   final Function(String mediaIdentifier) onTap;
+  final VoidCallback? onLongPress;
   final double? width;
   const BookWidget(
-      {super.key, required this.book, required this.onTap, this.width});
+      {super.key, required this.book, required this.onTap, this.width, this.onLongPress});
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+        onLongPress: onLongPress,
         onTap: () => onTap(book.mediaIdentifier),
         child: Container(
           padding: const EdgeInsets.all(20),

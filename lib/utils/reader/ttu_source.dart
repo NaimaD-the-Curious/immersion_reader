@@ -18,6 +18,9 @@ import 'package:local_assets_server/local_assets_server.dart';
 class TtuSource {
   static Future<List<Book>> getBooksHistory(
       LocalAssetsServer localAssetsServer) async {
+    if (await SettingsManager().getIsMigratedFromIndexedDb()) {
+      return BookManager().getBooks();
+    }
     List<Book>? books;
 
     HeadlessInAppWebView webView = HeadlessInAppWebView(
@@ -26,14 +29,7 @@ class TtuSource {
         LocalAssetsServerManager().getAssetUrl(),
       )),
       onLoadStop: (controller, url) async {
-        var isMigrated = await SettingsManager().getIsMigratedFromIndexedDb();
-        if (isMigrated) {
-          books = await BookManager().getBooks();
-        } else {
-          controller.evaluateJavascript(
-              source:
-                  getHistoryJs); // deprecated way of fetching book data from ttu but still needed for migration
-        }
+        await controller.evaluateJavascript(source: getHistoryJs);
       },
       onReceivedError: (controller, request, error) {
         debugPrint(error.description);

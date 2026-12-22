@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:immersion_reader/managers/reader/book_manager.dart';
 import 'package:immersion_reader/data/reader/book.dart';
 import 'package:immersion_reader/extensions/context_extension.dart';
 import 'package:immersion_reader/managers/reader/reader_js_manager.dart';
@@ -24,6 +25,50 @@ class MyBooksWidget extends StatefulWidget {
 }
 
 class _MyBooksWidgetState extends State<MyBooksWidget> {
+  Future<void> _removeBook(Book book) async {
+    final id = book.id;
+    if (id == null || !await SettingsManager().getIsMigratedFromIndexedDb()) return;
+    if (!mounted) return;
+    final confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (dialog) => CupertinoAlertDialog(
+        title: const Text('Delete book?'),
+        content: Text('Delete “${book.title}”, its bookmarks and associated media from this device?'),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await BookManager().deleteBooksByIds([id]);
+      if (mounted) setState(() {});
+    } catch (error) {
+      debugPrint('Failed to delete book $id: $error');
+      if (!mounted) return;
+      await showCupertinoDialog<void>(
+        context: context,
+        builder: (dialog) => CupertinoAlertDialog(
+          title: const Text('Could not delete book'),
+          actions: [
+            CupertinoDialogAction(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
   Widget headlineWidget(
       {required String title,
       required IconData iconData,
@@ -165,6 +210,7 @@ class _MyBooksWidgetState extends State<MyBooksWidget> {
                             BookWidget(
                                 width: 130,
                                 book: entry.value,
+                                onLongPress: () => _removeBook(entry.value),
                                 onTap: (mediaIdentifier) => navigateToBook(
                                     mediaIdentifier: mediaIdentifier,
                                     isFullScreen:
